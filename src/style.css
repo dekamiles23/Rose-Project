@@ -1,0 +1,116 @@
+*{box-sizing:border-box}
+:root{font-family:"Segoe UI Variable","Segoe UI","Yu Gothic UI",sans-serif;font-size:14px;color:#fff6fa;color-scheme:dark}
+html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}
+body{background:#100209}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:rgba(32,6,19,.78);border:1px solid rgba(255,95,165,.8);border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer;white-space:nowrap}
+button:hover{background:rgba(88,16,52,.90);border-color:#ff9ec9;box-shadow:inset 0 0 0 1px #ff9ec9}
+button:active{background:rgba(150,28,86,.96)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #ffd6e9;outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:linear-gradient(#d6307a,#9c1a55);border:2px solid #ffb8d8;color:white}
+button.primary:hover{border-color:#ffe3f0}
+button.danger{background:rgba(110,18,44,.84);border-color:#ff85a8}
+button.danger:hover{background:rgba(168,28,66,.94);border-color:#ffb8cc}
+input:not([type=checkbox]):not([type=range]),select,textarea{background:rgba(20,4,13,.82);border:1px solid rgba(255,96,168,.73);border-radius:8px;padding:8px;min-width:0}
+input:not([type=checkbox]):not([type=range]),textarea{width:100%}
+input[type=checkbox],input[type=range]{accent-color:#d6307a}
+textarea{min-height:130px;resize:vertical}
+select{cursor:pointer}
+option{background:#1e0512}
+.shell{height:100%;position:relative;display:flex;flex-direction:column;isolation:isolate;overflow:hidden}
+.background{position:absolute;inset:0 0 23px;z-index:-3;background:#1a0414 url('/sakura_bg.png') center center/cover no-repeat;pointer-events:none}
+.background canvas{width:100%;height:100%;display:block}
+.decor{position:absolute;bottom:23px;width:154px;height:min(145px,22%);background-size:contain;background-repeat:no-repeat;pointer-events:none;z-index:-4}
+.decor.left{left:0;background-image:url('/Sakura abaixo 1.png');background-position:left bottom}
+.decor.right{right:0;background-image:url('/Sakura abaixo 2.png');background-position:right bottom}
+.topbar{height:168px;flex:none;position:relative;background:url('/Barra de título.png') center center/100% 100% no-repeat;border-bottom:1px solid rgba(255,82,158,.67);padding:38px 36px 12px 24px;display:flex;align-items:center}
+.topbar nav{display:flex;gap:14px}
+button.nav{height:78px;min-width:207px;text-align:left;padding:6px 14px;border:2px solid rgba(255,82,158,.84);border-radius:12px;background:linear-gradient(rgba(34,6,20,.84),rgba(16,2,10,.88));box-shadow:0 0 20px rgba(255,79,156,.45);line-height:1.22}
+button.nav:hover{background:linear-gradient(rgba(78,14,46,.90),rgba(42,7,25,.92));border-color:#ffb5d7}
+button.nav.active{background:linear-gradient(rgba(176,34,102,.94),rgba(116,19,65,.92) 55%,rgba(64,9,36,.94));border-color:#ffd6e9;box-shadow:0 0 28px rgba(255,79,156,.8)}
+button.round{width:48px;height:48px;padding:0;border-radius:50%;border:2px solid rgba(255,96,168,.9);background:rgba(18,3,11,.78);font-size:28px;font-weight:400;display:inline-flex;align-items:center;justify-content:center}
+button.plus{position:absolute;right:156px;top:102px;box-shadow:0 0 22px rgba(255,79,156,.8)}
+main{flex:1;min-height:0;position:relative;overflow:auto}
+.page{padding:24px 30px 18px;display:flex;flex-direction:column;gap:14px;min-height:100%;height:100%}
+.gamesPage{padding:20px 32px 14px;gap:10px}
+.eyebrow{color:#ff8ec2;font-size:11px;font-weight:800;letter-spacing:1.2px}
+h1,h2,h3,p{margin:0}
+h1{font-size:28px;line-height:1.2;font-weight:700;color:white}
+h2{font-size:20px;color:#ffc4df;font-weight:700}
+h3,strong{font-size:18px;color:white;font-weight:700}
+.muted{color:#e8c5d6}
+.titleRow,.row,.toolbar,.actions,.dialogActions,.safety{display:flex;align-items:center;gap:10px}
+.titleRow{justify-content:space-between}
+.spacer{flex:1}
+.scroll,.tableWrap{overflow:auto;scrollbar-color:rgba(255,92,164,.65) transparent;scrollbar-width:thin}
+.gameGrid{display:grid;grid-template-columns:repeat(4,350px);grid-auto-rows:auto;gap:16px;align-content:start;align-items:start;flex:1}
+.gameCard,.panel{background:rgba(20,4,12,.61);border:1px solid rgba(255,92,164,.59);border-radius:12px;padding:12px}
+.gameCard{height:240px;width:350px;border:2px solid rgba(255,79,156,.88);background:rgba(16,3,10,.73);padding:10px;display:flex;flex-direction:column;gap:5px}
+.gameCard:hover{border-color:#ffc4df;background:rgba(34,6,20,.82)}
+.gameCover{height:138px;width:100%;border-radius:7px!important;background:linear-gradient(135deg,#6b244b,#2a1833)!important}
+.cover{display:flex;align-items:center;justify-content:center;overflow:hidden;background:#32142e;border:2px solid #ff82b8;border-radius:8px;flex:none;font-family:Georgia,serif;font-size:28px;color:#fff2f8}
+.cover img{width:100%;height:100%;object-fit:fill}
+.gameCover img{object-fit:fill}
+.gameCard .cover{border:0}
+.gameCard button{align-self:flex-start;margin-top:auto}
+.badge{font-size:10px;color:#ff8ec2;border:1px solid #ff87be;border-radius:5px;padding:3px 6px}
+button.addCard{width:350px;height:240px;border:2px solid rgba(255,82,158,.88);border-radius:12px;background:rgba(16,3,10,.59);font-size:52px;font-weight:300}
+button.addCard:hover{background:rgba(54,10,32,.73);border-color:#ffc7e1}
+.back{align-self:flex-start}
+.safety{padding:14px;flex-wrap:wrap}
+.toolbar{padding:8px 0}
+.tableWrap{border:1px solid rgba(255,92,164,.65);border-radius:10px;background:rgba(18,4,12,.67);flex:1;min-height:80px}
+table{border-collapse:collapse;width:100%;text-align:left}
+th{background:rgba(38,7,23,.86);color:#ffc7e1;font-size:12px;font-weight:700;padding:12px;border-bottom:1px solid rgba(255,92,164,.73);position:sticky;top:0;z-index:1}
+td{padding:10px;border-bottom:1px solid rgba(255,92,164,.18);vertical-align:middle;overflow-wrap:anywhere}
+tbody tr:nth-child(even){background:rgba(42,8,26,.57)}
+tbody tr:hover{background:rgba(75,12,45,.5)}
+td .actions{flex-wrap:nowrap}
+.steam{width:18px;height:18px;vertical-align:middle}
+button img{width:18px;height:18px;vertical-align:middle}
+.emptySpace{flex:1;display:flex;align-items:flex-end}
+.emptySpace .panel{width:100%}
+.details,.formColumns{display:flex;gap:20px;align-items:flex-start}
+.detailCover{width:200px;height:250px}
+.detailFields,.formRight,.formLeft{display:flex;flex-direction:column;gap:12px}
+.detailFields,.formRight{flex:1;min-width:0}
+.configGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.configGrid .panel{display:flex;flex-direction:column;gap:10px}
+footer{height:23px;flex:none;background:rgba(14,3,9,.69);border-top:1px solid rgba(255,82,158,.53);color:#f2c4da;padding:2px 6px;font-size:12px;z-index:1}
+.social{position:absolute;right:30px;bottom:53px;display:flex;gap:10px}
+.social button{width:50px;height:50px;border-radius:50%;background:#6b4c9a;border:2px solid #9b7ed4}
+.social button+button{background:#ff5e5b;border-color:#ff8e8b}
+.context{position:fixed;z-index:10;display:flex;flex-direction:column;min-width:210px;background:#250718;border:1px solid #ff66aa;border-radius:8px;padding:4px;box-shadow:0 5px 20px #100209}
+.context button{border:0;border-radius:4px;text-align:left;background:transparent;padding:9px}
+.context button:hover{background:#75204c;box-shadow:none}
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(8,1,5,.50);display:flex;align-items:center;justify-content:center;padding:20px}
+.dialog{background:rgba(22,4,14,.98);border:2px solid #ff66aa;border-radius:12px;box-shadow:0 0 24px rgba(255,79,156,.32);padding:20px;min-width:480px;width:620px;max-width:95vw;max-height:94vh;overflow:auto;display:flex;flex-direction:column;gap:14px;scrollbar-color:#a73d73 transparent}
+.dialog.wide{width:min(1280px,95vw);min-height:420px}
+.dialog h2{font-size:28px;color:white}
+.dialogActions{justify-content:flex-end;margin-top:6px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label,.configGrid label{display:flex;align-items:center;gap:8px}
+.formColumns{gap:16px}
+.formLeft{gap:8px}
+.importCover{width:140px;height:180px}
+.editCover{width:310px;height:230px}
+.filename{flex:1;overflow-wrap:anywhere}
+.carouselArea{display:flex;align-items:center;gap:12px;min-height:480px;flex:1}
+.carousel{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;padding:8px;flex:1;align-items:flex-start}
+.carousel::-webkit-scrollbar{display:none}
+.carouselCard{width:224px;height:470px;flex:none;padding:8px;display:flex;flex-direction:column;gap:7px;background:rgba(16,3,10,.73);border:2px solid rgba(255,79,156,.88);border-radius:12px}
+.carouselCover,.catalogCover{width:208px;height:370px;flex:none}
+.catalogCover{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff8fc;font-weight:700;font-size:17px;padding:18px}
+.catalogCover:before{content:"";position:absolute;inset:8px;border:1px solid rgba(255,150,203,.86);pointer-events:none}
+.catalogCover i b{position:absolute;width:10px;height:5px;border:1px solid rgba(255,112,178,.7);border-radius:50%}
+.paths{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto}
+.warning,.error{color:#ffb8d8;background:rgba(120,25,65,.35);padding:10px;border-radius:8px}
+@media(max-width:1500px){.topbar nav button.nav{min-width:207px}.gameGrid{grid-template-columns:repeat(4,350px)}}
+
+.dialog:has(.carouselArea){height:min(720px,94vh)}
+.dialog:has(.importCover){width:600px;min-height:min(500px,94vh)}
+.dialog:has(.editCover){width:820px;min-height:min(560px,94vh)}
+.dialog:has(table input){width:820px;min-height:min(420px,94vh)}
+.social button{display:inline-flex;align-items:center;justify-content:center;padding:0;color:#fff}
+.social button svg{width:26px;height:26px;display:block}

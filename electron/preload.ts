@@ -1,0 +1,2 @@
+import { contextBridge, ipcRenderer } from 'electron';
+contextBridge.exposeInMainWorld('rose', { call: (action: string, data?: unknown) => ipcRenderer.invoke('rose:call', action, data), onCover: (fn: (v: {name:string,path:string}) => void) => { const listener = (_: unknown, v: {name:string,path:string}) => fn(v); ipcRenderer.on('rose:cover', listener); return () => ipcRenderer.removeListener('rose:cover', listener); } });

@@ -1,0 +1,106 @@
+import {useState,type FormEvent} from 'react';
+import {Modal,Cover,CatalogCover,Field,choose} from './components';
+import type {Catalog,Mod,Plan,Settings} from './types';
+export interface ModalState {type:string;id?:string;text?:string;plans?:Plan[];gameName?:string}
+type Call=<T=Catalog>(action:string,data?:unknown)=>Promise<T|undefined>;
+interface Props {state:ModalState;catalog:Catalog;selectedGame:string;catalogNames:string[];covers:Record<string,string>;current?:Mod;call:Call;close:()=>void;setModal:(m:ModalState|null)=>void;navigate:(n:number)=>void;onInstalled:()=>void}
+export function Dialogs({state,catalog:c,selectedGame,catalogNames,covers,current:m,call,close,setModal,navigate,onInstalled}:Props) {
+ const [name,setName]=useState(''),[version,setVersion]=useState('1.0'),[input,setInput]=useState(''),[folder,setFolder]=useState(false),[image,setImage]=useState(m?.image_path||''),[game,setGame]=useState(state.gameName?'catalog:'+state.gameName:m?.game_id||selectedGame||c.games[0]?.id||''),[newGame,setNewGame]=useState(!!state.gameName);
+ const [gameName,setGameName]=useState(state.gameName||''),[gameFolder,setGameFolder]=useState(''),[gameVersion,setGameVersion]=useState('1.0'),[gameImage,setGameImage]=useState('');
+ const [desc,setDesc]=useState(m?.description||''),[directory,setDirectory]=useState(m?.install_directory||''),[source,setSource]=useState(m?.source_archive||''),[replace,setReplace]=useState(m?.preferences?.replace_files??true),[backup,setBackup]=useState(m?.preferences?.backup_original??true);
+ const [settings,setSettings]=useState<Settings>({...c.settings}),[plans,setPlans]=useState<Plan[]>(state.plans||[]),[confirmation,setConfirmation]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const pick=async(kind:string,fn:(v:string)=>void,initial='')=>{const p=await choose(kind,initial);if(p)fn(p)};
+ const footer=(label:string,fn:()=>void,disabled=false)=><div className="dialogActions"><button onClick={close}>Cancelar</button><button className="primary" disabled={disabled||busy} onClick={fn}>{label}</button></div>;
+ const fail=(s:string)=>setError(s);
+ async function action(a:string,d:unknown,after=close){setBusy(true);try{const r=await call(a,d);if(r!==undefined)after();}finally{setBusy(false)}}
+ const alert=error?<p className="error">{error}</p>:null;
+ if(state.type==='alert')return <Modal title="Rose Mod Manager" onClose={close}><p>{state.text}</p><div className="dialogActions"><button className="primary" onClick={close}>OK</button></div></Modal>;
+ if(state.type==='games')return <Modal title="Biblioteca de jogos" onClose={close} wide>
+ <div className="carouselArea"><button className="round" onClick={()=>document.getElementById('carousel')?.scrollBy({left:-480,behavior:'smooth'})}>‹</button>
+ <div id="carousel" className="carousel">
+ {c.games.map(g=><article className="carouselCard" key={g.id}><Cover className="carouselCover" path={covers[g.name]||g.image_path} name={g.name.slice(0,2).toUpperCase()}/><strong>{g.name}</strong><span className="muted">versão {g.version}</span></article>)}
+ {catalogNames.filter(n=>!c.games.some(g=>g.name.toLowerCase()===n.toLowerCase())).map(n=><article className="carouselCard" key={n}>{covers[n]?<Cover className="carouselCover" path={covers[n]} name={n}/>:<CatalogCover name={n}/>}<strong>{n}</strong><span className="muted">versão disponível para cadastro</span><button className="primary" onClick={()=>setModal({type:'import',gameName:n})}>Cadastrar mod para este jogo</button></article>)}
+ </div><button className="round" onClick={()=>document.getElementById('carousel')?.scrollBy({left:480,behavior:'smooth'})}>›</button></div>
+ <div className="dialogActions"><button className="primary" onClick={()=>setModal({type:'import'})}>＋ Cadastrar mod</button><button onClick={close}>Fechar</button></div></Modal>;
+ if(state.type==='import'){
+ const submit=async()=>{
+  if(!input||!name.trim())return fail('Selecione o mod e informe o nome.');
+  let gid=game;
+  if(newGame){
+   if(!gameFolder||!gameName.trim())return fail('Informe nome e pasta do jogo.');
+   const r=await call<Catalog>('addGame',{name:gameName,folder:gameFolder,version:gameVersion,image:gameImage});
+   if(!r)return;
+   gid=r.games.find(g=>g.install_path.toLowerCase()===gameFolder.toLowerCase()||g.name.toLowerCase()===gameName.trim().toLowerCase())?.id||'';
+  }
+  if(!gid)return fail('Selecione um jogo.');
+  await action('import',{input,folder,name,game_id:gid,version,image_path:image},()=>{close();onInstalled()});
+ };
+ const selected=c.games.find(g=>g.id===game);
+ return <Modal title="Cadastrar Mod" onClose={close}><div className="formColumns registerMod">
+ <div className="formLeft">
+ <Field label="Capa do jogo"><Cover className="importCover" path={newGame?gameImage||covers[gameName]||'':covers[selected?.name||'']||selected?.image_path||''} name={newGame?gameName.slice(0,2).toUpperCase()||'JOGO':selected?.name.slice(0,2).toUpperCase()||'JOGO'}/></Field>
+ <Field label="Jogos da Biblioteca de Jogos">
+ <select aria-label="Jogo do mod" value={newGame?(game.startsWith('catalog:')?game:'new'):game} onChange={e=>{const value=e.target.value;setGame(value);if(value==='new'){setNewGame(true);setGameName('')}else if(value.startsWith('catalog:')){setNewGame(true);setGameName(value.slice(8))}else{setNewGame(false)}}}>
+ <option value="">Selecione um jogo</option>
+ <optgroup label="Jogos cadastrados">{c.games.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</optgroup>
+ <optgroup label="Biblioteca de Jogos">{catalogNames.filter(n=>!c.games.some(g=>g.name.toLowerCase()===n.toLowerCase())).map(n=><option key={n} value={'catalog:'+n}>{n}</option>)}</optgroup>
+ <option value="new">＋ Cadastrar novo jogo</option>
+ </select></Field>
+ </div>
+ <div className="formRight">
+ <Field label="Arquivo do mod"><div className="row"><span className="muted filename">{input?input.split(/[\\/]/).pop():'Nenhum arquivo selecionado'}</span>
+ <button onClick={()=>void pick('mod',p=>{setInput(p);setFolder(false);if(!name)setName(p.split(/[\\/]/).pop()?.replace(/\.[^.]+$/,'')||'')})}>Selecionar</button>
+ <button onClick={()=>void pick('folder',p=>{setInput(p);setFolder(true);if(!name)setName(p.split(/[\\/]/).pop()||'')})}>Pasta</button></div></Field>
+ <Field label="Nome do mod"><input value={name} onChange={e=>setName(e.target.value)}/></Field>
+ <Field label="Versão"><input value={version} onChange={e=>setVersion(e.target.value)}/></Field>
+ <Field label="Capa do mod"><button onClick={()=>void pick('image',setImage)}>{image?'Alterar capa':'Escolher capa'}</button></Field>
+ {newGame&&<>
+ <Field label="Nome do jogo"><input value={gameName} onChange={e=>setGameName(e.target.value)}/></Field>
+ <Field label="Versão do jogo"><input value={gameVersion} onChange={e=>setGameVersion(e.target.value)}/></Field>
+ <Field label="Pasta do jogo"><div className="row"><input value={gameFolder} onChange={e=>setGameFolder(e.target.value)}/><button onClick={()=>void pick('folder',setGameFolder)}>…</button></div></Field>
+ <Field label="Capa do jogo"><button onClick={()=>void pick('image',setGameImage)}>{gameImage?'Alterar capa':'Escolher capa'}</button></Field>
+ </>}
+ </div></div>{alert}{footer('Cadastrar mod',()=>void submit())}</Modal>;
+ }
+  if(state.type==='preview') {
+ const confirm=async()=>{
+  const r=await call<Plan[]>('preview',{plans});if(!r)return;
+  setPlans(r);if(r.some(p=>p.collision)&&!confirmation){setConfirmation(true);return;}
+  await action('install',{id:state.id,plans:r,replace:confirmation},()=>{close();onInstalled()});
+ };
+ return <Modal title="Instalar mod" onClose={close} wide><p>Instalar {m?.name||''}. Para cada arquivo do mod, escolha o arquivo correspondente no jogo. Se ele já existir, o original vira .bak e o mod entra no lugar. Nada é alterado até você confirmar.</p>
+ <div className="tableWrap"><table><thead><tr><th>Arquivo do mod</th><th>Arquivo no jogo</th><th/></tr></thead><tbody>{plans.map((p,i)=><tr key={i}><td>{p.source.split(/[\\/]/).pop()}</td><td><input value={p.destination} onChange={e=>{setPlans(old=>old.map((v,j)=>j===i?{...v,destination:e.target.value,collision:false}:v));setConfirmation(false)}}/></td><td><button onClick={async()=>{const dest=await choose('destination',p.destination);if(dest){setPlans(old=>old.map((v,j)=>j===i?{...v,destination:dest,collision:false}:v));setConfirmation(false)}}}>Escolher…</button></td></tr>)}</tbody></table></div>
+ {confirmation&&<p className="warning">Arquivos existentes serão substituídos e seus originais renomeados para .bak. Deseja substituir todos?</p>}
+ {footer(confirmation?'Substituir e instalar':'Instalar',()=>void confirm(),!plans.length)}</Modal>;
+ }
+ if(state.type==='settings')return <Modal title="Configurações do programa" onClose={close}>
+ <Field label="Tema e aparência"><select defaultValue="Sakura Midnight"><option>Sakura Midnight</option><option>Sakura Rose</option><option>Alto contraste</option></select></Field>
+ <Field label="Pasta de backups"><input readOnly value={settings.backup_directory}/></Field>
+ <Field label="Instalação"><label><input type="checkbox" defaultChecked/> Sempre confirmar caminhos completos</label><label><input type="checkbox" defaultChecked/> Renomear o original para .bak antes de substituir</label><label><input type="checkbox" defaultChecked/> Detectar conflitos entre mods</label></Field>
+ <Field label="Som"><input type="range" min="0" max="100" value={settings.volume??70} onChange={e=>setSettings({...settings,volume:+e.target.value})}/><label><input type="checkbox" checked={!!settings.music_muted} onChange={e=>setSettings({...settings,music_muted:e.target.checked})}/> Silenciar música de fundo</label></Field>
+ <Field label="Gerenciador de saves"><div className="row"><input value={settings.save_directory||''} onChange={e=>setSettings({...settings,save_directory:e.target.value})}/><button onClick={()=>void pick('folder',p=>setSettings({...settings,save_directory:p}))}>Escolher pasta</button></div></Field>
+ <div className="dialogActions"><button onClick={()=>{close();navigate(3)}}>Histórico e backups</button><span className="spacer"/><button onClick={close}>Cancelar</button><button className="primary" onClick={()=>void action('settings',settings)}>Salvar</button></div></Modal>;
+ if(state.type==='backupFolder')return <Modal title="Pasta de backups" onClose={close}><input readOnly value={settings.backup_directory}/><div className="dialogActions"><button onClick={()=>void pick('folder',p=>void action('settings',{backup_directory:p}),settings.backup_directory)}>Escolher pasta</button><button onClick={close}>Fechar</button></div></Modal>;
+ if(state.type==='files'&&m)return <Modal title={'Files · '+m.name} onClose={close} wide><div className="paths">{m.files.map((f,i)=><p key={i}>{f.relative_path}<br/>Source: {f.source_path}<br/>Destination: {f.destination_path||'Not installed'}<br/>Backup: {f.backup_path||'None'}</p>)}</div><div className="dialogActions"><button onClick={close}>Fechar</button></div></Modal>;
+ if(state.type==='selectMod')return <Modal title="Instalar mod" onClose={close}>{c.mods.filter(x=>!x.enabled).map(x=><button key={x.id} onClick={async()=>{const p=await call<Plan[]>('plans',{id:x.id});if(p)setModal({type:'preview',id:x.id,plans:p})}}>{x.name}</button>)}</Modal>;
+ if(state.type==='editMod'&&m)return <Modal title="Configuração do mod" onClose={close}><div className="formColumns"><div className="formLeft"><Cover className="editCover" path={image} name={m.name.slice(0,2)}/><button onClick={()=>void pick('image',setImage)}>Alterar capa</button></div><div className="formRight">
+ <Field label="Título do mod"><input value={name||m.name} onChange={e=>setName(e.target.value)}/></Field><Field label="Versão"><input value={version==='1.0'?m.version:version} onChange={e=>setVersion(e.target.value)}/></Field>
+ <Field label="Descrição"><textarea value={desc} onChange={e=>setDesc(e.target.value)}/></Field><Field label="Diretório de instalação"><div className="row"><input value={directory} onChange={e=>setDirectory(e.target.value)}/><button onClick={()=>void pick('folder',setDirectory)}>Escolher…</button></div></Field>
+ <Field label="Mod para qual jogo"><select value={game} onChange={e=>setGame(e.target.value)}>{c.games.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>
+ <Field label="Arquivos do mod"><div className="row"><input value={source} onChange={e=>setSource(e.target.value)}/><button onClick={()=>void pick('folder',setSource)}>Pasta</button><button onClick={()=>void pick('mod',setSource)}>Arquivos</button></div></Field>
+ <label><input type="checkbox" checked={replace} onChange={e=>setReplace(e.target.checked)}/> Substituir arquivos com o mesmo nome</label>
+ <label><input type="checkbox" checked={backup} onChange={e=>setBackup(e.target.checked)}/> Renomear o original para .bak antes de substituir</label>
+ </div></div>{footer('Salvar alterações',()=>void action('editMod',{id:m.id,fields:{name:name||m.name,version:version==='1.0'?m.version:version,description:desc,install_directory:directory,game_id:game,image_path:image,source_archive:source,preferences:{replace_files:replace,backup_original:backup}}}))}</Modal>;
+ if(['disable','removeMod','removeGame','restoreHistory','reinstallHistory'].includes(state.type)) {
+ const titles:Record<string,string>={disable:'Restaurar arquivos originais?',removeMod:'Desinstalar e remover mod?',removeGame:'Remover jogo da biblioteca?',restoreHistory:'Restore saved originals?',reinstallHistory:'Reinstall recorded files?'};
+ const target=m?.name||c.games.find(g=>g.id===state.id)?.name||c.history.find(h=>h.id===state.id)?.mod_name||'';
+ const confirm=async()=>{
+  if(state.type==='reinstallHistory'){const p=await call<Plan[]>('reinstallHistory',{id:state.id});if(p){const h=c.history.find(x=>x.id===state.id),mod=c.mods.find(x=>x.name===h?.mod_name&&c.games.find(g=>g.id===x.game_id)?.name===h?.game_name);if(mod)setModal({type:'preview',id:mod.id,plans:p})}return;}
+  await action(state.type,{id:state.id},()=>{close();if(state.type==='removeGame')navigate(0)});
+ };
+ return <Modal title={titles[state.type]} onClose={close}><p>{target}</p><p>{state.type==='removeGame'?'Os arquivos da pasta de instalação não serão alterados.':'Os arquivos associados serão processados conforme os registros locais. Deseja continuar?'}</p>
+ {m?.enabled&&<div className="paths">{m.files.filter(f=>f.backup_path).map(f=><div key={f.source_path}>{f.destination_path}</div>)}</div>}
+ {footer('Confirmar',()=>void confirm())}</Modal>;
+ }
+ return null;
+}
