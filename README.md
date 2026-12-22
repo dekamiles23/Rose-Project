@@ -1,19 +1,20 @@
-# Rose Mod Manager Electron
 
-Projeto independente em Electron, React e TypeScript. Os arquivos de assets são cópias integrais do projeto Python.
+## O que é o projeto?
 
-## Desenvolvimento
+O Projeto consiste em facilitar a modificação de jogos apontando para a pasta do jogo e substituindo os arquivos do jogo.
 
-Instale Node.js e execute `npm install`. Depois execute `npm run dev` para compilar e abrir o aplicativo.
+## É seguro instalar mods?
 
-## Compilação
+Sim, o programa cria arquivos .bak backup antes de substituir algo, e quando quiser desinstalar, o mod some e fica o arquivo original.
 
-Execute `npm run build`. Para gerar o instalador Windows, execute `npm run dist`.
+## Quantos games tem na lista?
 
-## Validação
+35 jogos ao todo.
 
-Execute `npm test` para os testes dos serviços em uma pasta temporária. A comparação visual com o PySide6 exige abrir ambos os aplicativos em condições equivalentes.
+## O Programa tem muitas funções?
 
-Os dados do aplicativo usam a pasta RoseModManager em LOCALAPPDATA, seguindo a localização original. Faça uma cópia dos dados existentes antes de testar operações com uma biblioteca real.
+Mais ou menos.
 
-A reprodução visual ainda requer validação em execução. Os ícones de navegação referenciados pelo Python não estavam presentes no backup.
+## Conclusão
+
+Aproveite o programa, e se divirta instalando mod no seu jogo favorito!
