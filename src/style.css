@@ -124,3 +124,28 @@ footer{height:23px;flex:none;background:rgba(14,3,9,.69);border-top:1px solid rg
 .languageMenu{position:absolute;right:0;bottom:52px;z-index:12;display:flex;flex-direction:column;gap:4px;min-width:165px;padding:6px;background:#250718;border:1px solid #ff66aa;border-radius:9px;box-shadow:0 5px 20px #100209}
 .social .languageMenu button{width:100%;height:auto;justify-content:flex-start;border-radius:6px;background:transparent;border:1px solid transparent;padding:8px;text-align:left}
 .social .languageMenu button:hover,.social .languageMenu button.selected{background:#75204c;border-color:#ff82b8}
+
+.topbarTools{position:absolute;right:36px;top:102px;display:flex;gap:10px;align-items:center}
+.topbarTools .round{position:relative;right:auto;top:auto;box-shadow:0 0 20px rgba(255,79,156,.55)}
+.topbarTools svg{width:25px;height:25px}
+.historyShortcut{align-self:flex-start;flex:none}
+.modSearch{display:flex;gap:10px;align-items:center}
+.modSearch input{flex:1;min-width:0}
+.modSearch select{min-width:180px}
+.activityList{display:flex;flex-direction:column;gap:10px;overflow:auto;max-height:65vh;min-height:100px}
+.activityEntry{border:1px solid rgba(255,92,164,.59);border-radius:10px;background:rgba(20,4,12,.61);padding:12px;display:flex;flex-direction:column;gap:8px}
+.activityEntry summary{cursor:pointer;color:#ffc4df}
+.activityEntry .paths{margin-top:8px;font-size:12px}
+
+.libraryStats{border:1px solid rgba(255,92,164,.55);background:rgba(20,4,12,.61);border-radius:10px;padding:9px 12px}
+.libraryStats summary{cursor:pointer;color:#ffc4df;font-weight:700}
+.statsGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:8px}
+.statsGrid>div{display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}
+.statsGrid strong{font-size:16px}
+.modStatus{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid currentColor;border-radius:12px;font-size:12px;white-space:nowrap}
+.modStatus:before{content:"";width:8px;height:8px;background:currentColor;border-radius:50%}
+.modStatus.installed{color:#8ee5b5}.modStatus.uninstalled{color:#d4bdca}.modStatus.missing{color:#ffc57b}.modStatus.problem{color:#ff88a6}
+.conflictInfo{display:flex;flex-direction:column;gap:5px;max-width:310px;margin-top:6px;color:#ffb8d8;font-size:12px}
+.conflictInfo strong{font-size:13px;color:#ffb8d8}
+.modSearch select{min-width:150px}
+@media(max-width:1100px){.statsGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}

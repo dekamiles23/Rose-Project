@@ -15,8 +15,7 @@ app.whenReady().then(async()=>{
   assert.ok(w);const js=s=>w.webContents.executeJavaScript(s,true);
   for(let i=0;i<100;i++){if(await js('!!document.querySelector(".plus")'))break;await sleep(100)}
   await js('document.querySelector(".plus").click()');await sleep(150);
-  assert.equal(await js('!!document.querySelector(".context")'),true);
-  await js('document.querySelector(".context button").click()');await sleep(150);
+  assert.equal(await js('!!document.querySelector(".dialog")'),true);
   assert.equal(await js('document.querySelector(".dialog h2").textContent'),'Cadastrar Mod');
   assert.deepEqual(await js('Array.from(document.querySelector("[aria-label=\\"Jogo do mod\\"]").options).map(o=>o.textContent).slice(1,3)'),['Jogo A','Jogo B']);
   await js('Array.from(document.querySelectorAll(".dialog button")).find(b=>b.textContent==="Selecionar").click()');await sleep(150);
@@ -24,6 +23,14 @@ app.whenReady().then(async()=>{
   const saved=JSON.parse(fs.readFileSync(path.join(data,'catalog.json'),'utf8'));
   assert.equal(saved.mods.length,1);assert.equal(saved.mods[0].game_id,'g1');
   assert.equal(saved.mods[0].name,'Meu Mod');
+  assert.equal(saved.mods[0].category,'Outros');
+  assert.equal(await js('!!document.querySelector(".modSearch input")'),true);
+  await js('Array.from(document.querySelectorAll(".topbarTools button")).find(b=>b.title==="Histórico de mods").click()');await sleep(150);
+  assert.equal(await js('document.querySelector(".dialog h2").textContent'),'Histórico de mods');
+  await js('Array.from(document.querySelectorAll(".dialogActions button")).find(b=>b.textContent==="Fechar").click()');await sleep(150);
+  await js('document.querySelector(".notificationButton").click()');await sleep(150);
+  assert.equal(await js('document.querySelector(".dialog h2").textContent'),'Central de notificações');
+  await js('Array.from(document.querySelectorAll(".dialogActions button")).find(b=>b.textContent==="Fechar").click()');await sleep(150);
   await js('Array.from(document.querySelectorAll("nav button")).find(b=>b.textContent.includes("Config")).click()');await sleep(150);
   assert.equal(await js('document.querySelector(".dialog").textContent.includes("IGDB")'),false);
   console.log('Fluxo de cadastro e configurações OK');

@@ -5,8 +5,9 @@ import { randomUUID, createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import AdmZip from 'adm-zip';
+import {applyFiles,removeOwnedFiles,previewFiles,refreshModStates} from './mod-files';
 import { path7za } from '7zip-bin';
-import type { Catalog, Game, Mod, ModFile, Plan, HistoryEntry, Settings } from '../src/types';
+import type { Catalog, Game, Mod, ModFile, Plan, HistoryEntry, Settings, AppNotification } from '../src/types';
 const run = promisify(execFile);
 export const now = () => new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00');
 export const dataDir = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(),'.local','share'),'RoseModManager');
@@ -16,11 +17,17 @@ async function read<T>(p:string, fallback:T):Promise<T> { try { return JSON.pars
 async function write(p:string, value:unknown) { await fs.mkdir(path.dirname(p),{recursive:true}); const tmp=p+'.'+randomUUID()+'.tmp'; await fs.writeFile(tmp,JSON.stringify(value,null,2),'utf8'); await fs.rename(tmp,p); }
 export async function load():Promise<Catalog> {
  await fs.mkdir(dataDir,{recursive:true});
- const c=await read<{games:Game[],mods:Mod[],history:HistoryEntry[]}>(catalogPath,{games:[],mods:[],history:[]});
+ const c=await read<Partial<Catalog>>(catalogPath,{});
+ c.games??=[]; c.mods??=[]; c.history??=[];
+ c.categories??=['Texturas','Gameplay','Personagens','Interface','Áudio','Outros'];
+ for(const m of c.mods){m.category||='Outros';m.author||='';m.website||='';m.notes||='';if(!c.categories.includes(m.category))c.categories.push(m.category);}
+ c.archivedMods??=[];
+ c.notifications??=c.history.filter(h=>['Install','Restore','Partial restore','Uninstall + Remove'].includes(h.action)).map(h=>({id:h.id,kind:(h.result==='Needs review'?'error':h.action==='Install'?'install':'uninstall') as AppNotification['kind'],message:h.result,mod_name:h.mod_name,created_at:h.created_at,read:true}));
  const settings=await read<Settings>(settingsPath,{backup_directory:path.join(dataDir,'backups')});
- return {...c,settings,dataDir};
+ const catalog={...c,games:c.games,mods:c.mods,history:c.history,settings,dataDir} as Catalog;
+ await refreshModStates(catalog);return catalog;
 }
-export async function save(c:Catalog) { await write(catalogPath,{games:c.games,mods:c.mods,history:c.history}); await write(settingsPath,c.settings); }
+export async function save(c:Catalog) { await write(catalogPath,{games:c.games,mods:c.mods,history:c.history,categories:c.categories,notifications:c.notifications,archivedMods:c.archivedMods,ownership:c.ownership}); await write(settingsPath,c.settings); }
 function relativeName(s:string) {
  const n=s.replaceAll('\\','/').replace(/\/+$/,'');
  if(!n || n.startsWith('/') || /^[a-z]:/i.test(n) || n.split('/').some(x=>!x || x==='.' || x==='..' || x.includes(':') || x.includes('\0') || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(x))) throw Error('Caminho inválido: '+s);
@@ -36,7 +43,7 @@ export async function addGame(c:Catalog,name:string,folder:string,version='1.0',
  if(existing) { Object.assign(existing,{install_path:p,version:version||'1.0',platform,...(image?{image_path:image}:{})}); return existing; }
  const g:Game={id:randomUUID(),name:name.trim()||path.basename(p),install_path:p,status:'Ready',version:version||'1.0',image_path:image,added_at:now(),platform}; c.games.push(g); return g;
 }
-export async function importMod(c:Catalog, input:string, folder:boolean, name:string, game_id:string, version:string, image_path:string) {
+export async function importMod(c:Catalog, input:string, folder:boolean, name:string, game_id:string, version:string, image_path:string, info:{author?:string;category?:string;description?:string;website?:string;notes?:string}={}) {
  if(!c.games.some(g=>g.id===game_id)) throw Error('Selecione um jogo');
  const id=randomUUID(), root=path.join(dataDir,'mods',id);
  await fs.mkdir(root,{recursive:true});
@@ -57,7 +64,7 @@ export async function importMod(c:Catalog, input:string, folder:boolean, name:st
   } else await fs.copyFile(input,path.join(root,path.basename(input)));
   const paths=await filesUnder(root); if(!paths.length) throw Error('Nenhum arquivo encontrado');
   const files:ModFile[]=paths.map(p=>({relative_path:path.relative(root,p).split(path.sep).join('/'),source_path:p,destination_path:'',backup_path:'',checksum:'',installed_checksum:''}));
-  const mod:Mod={id,name:name.trim()||path.basename(input,path.extname(input)),game_id,source_archive:input,version,enabled:false,files,added_at:now(),description:'',image_path,install_directory:'',preferences:{}};
+  const mod:Mod={id,name:name.trim()||path.basename(input,path.extname(input)),game_id,source_archive:input,version,enabled:false,files,added_at:now(),description:String(info.description||''),author:String(info.author||''),category:categoryFor(c,info.category),website:String(info.website||''),notes:String(info.notes||''),image_path,install_directory:'',preferences:{}};
   c.mods.push(mod); return mod;
  } catch(e) { await fs.rm(root,{recursive:true,force:true}); throw e; }
 }
@@ -65,56 +72,77 @@ export function plansFor(c:Catalog,id:string):Plan[] {
  const m=c.mods.find(x=>x.id===id); if(!m) throw Error('Mod não encontrado'); const g=c.games.find(x=>x.id===m.game_id); if(!g) throw Error('Jogo não encontrado');
  return m.files.map(f=>({source:f.source_path,destination:path.join(m.install_directory||g.install_path,relativeName(f.relative_path)),collision:false}));
 }
-export async function preview(plans:Plan[]) { return Promise.all(plans.map(async p=>({...p,collision:await exists(p.destination)}))); }
-async function uninstallFile(f:ModFile) {
- const d=f.destination_path; if(!d) return;
- if(await exists(d) && f.installed_checksum && await hash(d)!==f.installed_checksum) throw Error('Arquivo alterado após a instalação: '+d);
- if(f.backup_path) { if(!await exists(f.backup_path) || (f.checksum && await hash(f.backup_path)!==f.checksum)) throw Error('Backup inválido: '+f.backup_path); if(await exists(d)) await fs.unlink(d); await fs.rename(f.backup_path,d); }
- else if(await exists(d)) await fs.unlink(d);
- f.destination_path=f.backup_path=f.checksum=f.installed_checksum='';
+
+export async function preview(plans:Plan[],c?:Catalog,modId?:string) {
+ return c?previewFiles(c,plans,modId):Promise.all(plans.map(async p=>({...p,collision:await exists(p.destination)})));
 }
+
 function record(c:Catalog,action:string,m:Mod,result:string,files:Record<string,string>[]) {
- c.history.unshift({id:randomUUID(),action,game_name:c.games.find(g=>g.id===m.game_id)?.name||'',mod_name:m.name,result,created_at:now(),files});
+ c.history.unshift({id:randomUUID(),mod_id:m.id,action,game_name:c.games.find(g=>g.id===m.game_id)?.name||'',mod_name:m.name,result,created_at:now(),files});
+ if(action==='Install'||action==='Reinstall'||action==='Restore'||action==='Uninstall + Remove') notify(c,action==='Install'?'install':action==='Reinstall'?'reinstall':'uninstall',result,m.name);
+ if(action==='Partial restore') notify(c,'error',result,m.name);
 }
+
 export async function install(c:Catalog,id:string,plans:Plan[],replace:boolean) {
- const m=c.mods.find(x=>x.id===id); if(!m || plans.length!==m.files.length) throw Error('Instalação inválida');
- if(new Set(plans.map(p=>path.resolve(p.destination).toLowerCase())).size!==plans.length) throw Error('Destinos duplicados');
- const done:number[]=[];
- try {
-  for(let i=0;i<plans.length;i++) {
-   const p=plans[i], f=m.files[i], d=path.resolve(p.destination); if(!path.isAbsolute(p.destination) || p.source!==f.source_path) throw Error('Destino inválido');
-   await fs.mkdir(path.dirname(d),{recursive:true});
-   let backup='', checksum='';
-   if(await exists(d)) { if(!replace || !p.collision) throw Error('Destino já existe: '+d); backup=d+'.bak'; if(await exists(backup)) throw Error('Backup já existe: '+backup); await fs.rename(d,backup); checksum=await hash(backup); }
-   try { await fs.copyFile(p.source,d); } catch(e) { if(backup) await fs.rename(backup,d); throw e; }
-   Object.assign(f,{destination_path:d,backup_path:backup,checksum,installed_checksum:await hash(d)}); done.push(i);
-  }
-  m.enabled=true; record(c,'Install',m,'Completed',m.files.map(f=>({source:f.source_path,destination:f.destination_path,backup:f.backup_path})));
- } catch(e) { for(const i of done.reverse()) { try { await uninstallFile(m.files[i]); } catch { record(c,'Partial restore',m,'Needs review',[{destination:m.files[i].destination_path}]); } } throw e; }
+ const m=c.mods.find(x=>x.id===id);if(!m)throw Error('Mod não encontrado');
+ const rows=await applyFiles(c,m,plans,replace);
+ if(!rows.length)return;
+ record(c,'Install',m,'Completed',rows);
+ if(rows.some(r=>r.backup))notify(c,'backup','Completed',m.name);
 }
 export async function disable(c:Catalog,id:string) {
- const m=c.mods.find(x=>x.id===id); if(!m) throw Error('Mod não encontrado');
- const rows:Record<string,string>[]=[];
- try { for(const f of m.files) { if(!f.destination_path) continue; rows.push({source:f.source_path,destination:f.destination_path,backup:f.backup_path}); await uninstallFile(f); } m.enabled=false; record(c,'Restore',m,'Restored',rows); }
- catch(e) { if(rows.length) record(c,'Partial restore',m,'Needs review',rows); throw e; }
+ const m=c.mods.find(x=>x.id===id);if(!m)throw Error('Mod não encontrado');
+ try {const rows=await removeOwnedFiles(c,m);record(c,'Restore',m,'Restored',rows);}
+ catch(e){record(c,'Partial restore',m,'Needs review',m.files.filter(f=>f.destination_path).map(f=>({source:f.source_path,destination:f.destination_path,backup:f.backup_path})));throw e;}
 }
 export async function removeMod(c:Catalog,id:string) {
  const m=c.mods.find(x=>x.id===id); if(!m) return;
  if(m.enabled) await disable(c,id);
- await fs.rm(path.join(dataDir,'mods',m.id),{recursive:true,force:true});
+ c.archivedMods??=[];
+ c.archivedMods=c.archivedMods.filter(x=>x.id!==m.id);
+ c.archivedMods.push({...m,enabled:false,files:m.files.map(f=>({...f,destination_path:'',backup_path:'',checksum:'',installed_checksum:''}))});
  c.mods=c.mods.filter(x=>x.id!==id); record(c,'Uninstall + Remove',m,'Originals restored',[]);
 }
 
+
 export async function restoreEntry(c:Catalog,m:Mod,e:HistoryEntry) {
- const restored:Record<string,string>[]=[];
- try {
-  for(const row of e.files) {
-   if(!row.destination) continue;
-   const f=m.files.find(x=>x.destination_path===row.destination);
-   const item:ModFile={relative_path:f?.relative_path||'',source_path:row.source||'',destination_path:row.destination,backup_path:row.backup||'',checksum:f?.checksum||'',installed_checksum:f?.installed_checksum||''};
-   await uninstallFile(item); restored.push(row);
-   if(f) f.destination_path=f.backup_path=f.checksum=f.installed_checksum='';
-  }
-  m.enabled=false; record(c,'Restore',m,'Restored',restored);
- } catch(err) { if(restored.length) record(c,'Partial restore',m,'Needs review',restored); throw err; }
+ if(!m.enabled||m.files.some(f=>f.destination_path&&!e.files.some(r=>r.source===f.source_path&&r.destination===f.destination_path)))throw Error('Histórico sem destinos completos');
+ await disable(c,m.id);
+}
+export function notify(c:Catalog,kind:AppNotification['kind'],message:string,mod_name='') {
+ c.notifications??=[];
+ c.notifications.unshift({id:randomUUID(),kind,message,mod_name,created_at:now(),read:false});
+}
+export function addCategory(c:Catalog,value:string) {
+ const name=String(value||'').trim();
+ if(!name||name.length>60) throw Error('Informe uma categoria de até 60 caracteres');
+ c.categories??=['Outros'];
+ const existing=c.categories.find(x=>x.toLocaleLowerCase()===name.toLocaleLowerCase());
+ if(existing)return existing;
+ c.categories.push(name); return name;
+}
+function categoryFor(c:Catalog,value?:string) {
+ return value?addCategory(c,value):'Outros';
+}
+export function historyMod(c:Catalog,h:HistoryEntry):Mod|undefined {
+ return [...c.mods,...(c.archivedMods||[])].find(m=>h.mod_id?m.id===h.mod_id:m.name===h.mod_name&&c.games.find(g=>g.id===m.game_id)?.name===h.game_name);
+}
+export async function reinstallPlans(c:Catalog,id:string) {
+ const h=c.history.find(x=>x.id===id), m=h&&historyMod(c,h);
+ if(!h||!m)throw Error('Arquivos originais do mod indisponíveis');
+ const plans=m.files.map(f=>({source:f.source_path,destination:h.files.find(r=>r.source===f.source_path)?.destination||f.planned_destination||'',collision:false}));
+ if(!plans.length||plans.some(p=>!p.destination||!awaitableSource(p.source)))throw Error('Histórico sem destinos completos');
+ for(const p of plans)if(!await exists(p.source))throw Error('Arquivos originais do mod indisponíveis');
+ return {modId:m.id,modName:m.name,plans:await preview(plans,c,m.id)};
+}
+function awaitableSource(s:string) { return !!s; }
+
+export async function reinstall(c:Catalog,id:string,plans:Plan[]) {
+ const h=c.history.find(x=>x.id===id),m=h&&historyMod(c,h);
+ if(!h||!m)throw Error('Arquivos originais do mod indisponíveis');
+ const rows=await applyFiles(c,m,plans,true,true);
+ if(!rows.length)return;
+ if(c.archivedMods?.some(x=>x.id===m.id)){c.archivedMods=c.archivedMods.filter(x=>x.id!==m.id);c.mods.push(m);}
+ record(c,'Reinstall',m,'Completed',rows);
+ if(rows.some(r=>r.backup))notify(c,'backup','Completed',m.name);
 }

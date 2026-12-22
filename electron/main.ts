@@ -5,6 +5,7 @@ import {getVerifiedCover} from './covers';
 import {setLocale,t} from '../src/i18n';
 import * as updates from './updates';
 import * as svc from './services';
+import {refreshModStates} from './mod-files';
 
 import type { Catalog, Mod, Plan } from '../src/types';
 let win:BrowserWindow|null=null;
@@ -60,18 +61,24 @@ async function handle(action:string,d:any):Promise<unknown> {
   case 'addGame': await svc.addGame(catalog,d.name,d.folder,d.version,d.image); break;
   case 'removeGame': if(catalog.mods.some(m=>m.game_id===d.id)) throw Error('Remova os mods associados antes de excluir o jogo'); catalog.games=catalog.games.filter(g=>g.id!==d.id); break;
   case 'scan': {const g=catalog.games.find(g=>g.id===d.id); if(!g) throw Error('Jogo não encontrado'); try {const entries=await fs.readdir(g.install_path,{withFileTypes:true}); g.status='Ready'; return {count:entries.filter(e=>e.isFile()).length,catalog};} catch {g.status='Scan needed'; throw Error('Pasta do jogo indisponível');}}
-  case 'import': await svc.importMod(catalog,d.input,d.folder,d.name,d.game_id,d.version,d.image_path); break;
-  case 'plans': return svc.plansFor(catalog,d.id);
-  case 'preview': return svc.preview(d.plans as Plan[]);
+  case 'import': await svc.importMod(catalog,d.input,d.folder,d.name,d.game_id,d.version,d.image_path,d.info); break;
+  case 'addCategory': svc.addCategory(catalog,d.name); break;
+  case 'readNotifications': for(const n of catalog.notifications||[])n.read=true; break;
+  case 'reinstall': await svc.reinstall(catalog,d.id,d.plans as Plan[]); break;
+  case 'plans': return svc.preview(svc.plansFor(catalog,d.id),catalog,d.id);
+  case 'refreshStatus': await refreshModStates(catalog); if(['import','install','disable','removeMod','reinstall','restoreHistory'].includes(action))await refreshModStates(catalog);
+ await svc.save(catalog); return catalog;
+  case 'preview': return svc.preview(d.plans as Plan[],catalog,d.modId);
   case 'install': await svc.install(catalog,d.id,d.plans,d.replace); break;
   case 'disable': await svc.disable(catalog,d.id); break;
   case 'removeMod': await svc.removeMod(catalog,d.id); break;
   case 'settings': catalog.settings={...catalog.settings,...d}; setLocale(catalog.settings.language); delete catalog.settings.steamgriddb_api_key; delete catalog.settings.igdb_secret; break;
-  case 'editMod': {const m=catalog.mods.find(x=>x.id===d.id); if(!m) throw Error('Mod não encontrado'); const fields=d.fields as Partial<Mod>; for(const k of ['name','version','description','install_directory','game_id','image_path','source_archive','preferences'] as const) if(fields[k]!==undefined) Object.assign(m,{[k]:fields[k]}); break;}
+  case 'editMod': {const m=catalog.mods.find(x=>x.id===d.id); if(!m) throw Error('Mod não encontrado'); const fields=d.fields as Partial<Mod>; if(fields.category)fields.category=svc.addCategory(catalog,fields.category); for(const k of ['name','version','description','author','category','website','notes','install_directory','game_id','image_path','source_archive','preferences'] as const) if(fields[k]!==undefined) Object.assign(m,{[k]:fields[k]}); break;}
   case 'restoreHistory': {const e=catalog.history.find(x=>x.id===d.id); const m=catalog.mods.find(x=>x.name===e?.mod_name && catalog.games.find(g=>g.id===x.game_id)?.name===e?.game_name); if(!e||!m) throw Error('Mod associado não encontrado'); await svc.restoreEntry(catalog,m,e); break;}
-  case 'reinstallHistory': {const e=catalog.history.find(x=>x.id===d.id); const m=catalog.mods.find(x=>x.name===e?.mod_name && catalog.games.find(g=>g.id===x.game_id)?.name===e?.game_name); if(!e||!m) throw Error('Mod associado não encontrado'); const plans=await svc.preview(m.files.map(f=>({source:f.source_path,destination:e.files.find(r=>r.source===f.source_path)?.destination||'',collision:false}))); if(plans.some(p=>!p.destination)) throw Error('Histórico sem destinos completos'); return plans;}
+  case 'reinstallHistory': return svc.reinstallPlans(catalog,d.id);
   default: throw Error('Operação desconhecida');
  }
+ if(['import','install','disable','removeMod','reinstall','restoreHistory'].includes(action))await refreshModStates(catalog);
  await svc.save(catalog); return catalog;
 }
 async function createWindow() {
@@ -88,7 +95,7 @@ app.whenReady().then(async()=>{
  setLocale(catalog.settings.language);
  delete catalog.settings.steamgriddb_api_key; delete catalog.settings.igdb_secret;
  ipcMain.handle('rose:call',(_e,action:string,d:unknown)=>{
-  const task=queue.then(()=>handle(action,d)); queue=task.catch(async()=>{await svc.save(catalog).catch(()=>{});}); return task;
+  const task=queue.then(async()=>{try{return await handle(action,d);}catch(e){if(['import','install','disable','removeMod','reinstall','restoreHistory','reinstallHistory'].includes(action)){await refreshModStates(catalog).catch(()=>{});svc.notify(catalog,'error',String(e instanceof Error?e.message:e));await svc.save(catalog).catch(()=>{});}throw e;}}); queue=task.catch(()=>{}); return task;
  });
  await createWindow();
  app.on('activate',()=>{if(BrowserWindow.getAllWindows().length===0) void createWindow();});
