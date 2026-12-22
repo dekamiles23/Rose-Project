@@ -1,3 +1,4 @@
+![Tela principal](assets/icon.png)
 
 ## O que é o projeto?
 
