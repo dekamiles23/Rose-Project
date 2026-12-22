@@ -26,4 +26,8 @@ A reprodução visual ainda requer validação em execução. Os ícones de nave
 
 O aplicativo consulta as versões publicadas em https://github.com/dekamiles23/Rose-Project/releases. O botão de seta verifica manualmente e o aplicativo verifica ao iniciar e a cada seis horas. O usuário escolhe baixar e instalar.
 
+<<<<<<< HEAD
 Para publicar uma atualização, aumente a versão em package.json, execute npm run dist e crie uma release pública com a tag v seguida da mesma versão. Anexe o instalador .exe, o arquivo .exe.blockmap e latest.yml gerados juntos em release/. Alterações apenas no código do GitHub não atualizam instalações existentes. Use a versão instalada pelo instalador NSIS para receber atualizações.
+=======
+Para publicar uma atualização, aumente a versão em package.json, execute npm run dist e crie uma release pública com a tag v seguida da mesma versão. Anexe o instalador .exe, o arquivo .exe.blockmap e latest.yml gerados juntos em release/. Alterações apenas no código do GitHub não atualizam instalações existentes. Use a versão instalada pelo instalador NSIS para receber atualizações.
+>>>>>>> 73d61e4 (Atualização do Rose Mod Manager)

@@ -2,6 +2,8 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import * as path from 'node:path';
 import * as fs from 'node:fs/promises';
 import {getVerifiedCover} from './covers';
+import {setLocale,t} from '../src/i18n';
+import * as updates from './updates';
 import * as svc from './services';
 
 import type { Catalog, Mod, Plan } from '../src/types';
@@ -12,7 +14,7 @@ const assets=()=>app.isPackaged?path.join(process.resourcesPath,'assets'):path.j
 async function choose(kind:string, initial?:string) {
  if(!win) return '';
  if(kind==='destination') { const result=await dialog.showSaveDialog(win,{defaultPath:initial}); return result.canceled?'':result.filePath; }
- const options:Electron.OpenDialogOptions={defaultPath:initial,properties:kind==='folder'?['openDirectory']:['openFile'],...(kind==='image'?{filters:[{name:'Imagens',extensions:['png','jpg','jpeg','webp','bmp']}]}:kind==='mod'?{filters:[{name:'Mods',extensions:['zip','7z','*']}]}:{})};
+ const options:Electron.OpenDialogOptions={defaultPath:initial,properties:kind==='folder'?['openDirectory']:['openFile'],...(kind==='image'?{filters:[{name:t('Imagens'),extensions:['png','jpg','jpeg','webp','bmp']}]}:kind==='mod'?{filters:[{name:'Mods',extensions:['zip','7z','*']}]}:{})};
  const r=await dialog.showOpenDialog(win,options); return r.canceled?'':r.filePaths[0]||'';
 }
 async function image(p:string) {
@@ -46,6 +48,10 @@ async function covers(names:string[]) {
 }
 async function handle(action:string,d:any):Promise<unknown> {
  switch(action) {
+  case 'updateState': return updates.updateState();
+  case 'updateCheck': return updates.checkUpdates();
+  case 'updateDownload': return updates.downloadUpdate();
+  case 'updateInstall': await svc.save(catalog); return updates.installUpdate();
   case 'load': return catalog;
   case 'choose': return choose(d.kind,d.initial);
   case 'image': return image(d.path);
@@ -60,7 +66,7 @@ async function handle(action:string,d:any):Promise<unknown> {
   case 'install': await svc.install(catalog,d.id,d.plans,d.replace); break;
   case 'disable': await svc.disable(catalog,d.id); break;
   case 'removeMod': await svc.removeMod(catalog,d.id); break;
-  case 'settings': catalog.settings={...catalog.settings,...d}; delete catalog.settings.steamgriddb_api_key; delete catalog.settings.igdb_secret; break;
+  case 'settings': catalog.settings={...catalog.settings,...d}; setLocale(catalog.settings.language); delete catalog.settings.steamgriddb_api_key; delete catalog.settings.igdb_secret; break;
   case 'editMod': {const m=catalog.mods.find(x=>x.id===d.id); if(!m) throw Error('Mod não encontrado'); const fields=d.fields as Partial<Mod>; for(const k of ['name','version','description','install_directory','game_id','image_path','source_archive','preferences'] as const) if(fields[k]!==undefined) Object.assign(m,{[k]:fields[k]}); break;}
   case 'restoreHistory': {const e=catalog.history.find(x=>x.id===d.id); const m=catalog.mods.find(x=>x.name===e?.mod_name && catalog.games.find(g=>g.id===x.game_id)?.name===e?.game_name); if(!e||!m) throw Error('Mod associado não encontrado'); await svc.restoreEntry(catalog,m,e); break;}
   case 'reinstallHistory': {const e=catalog.history.find(x=>x.id===d.id); const m=catalog.mods.find(x=>x.name===e?.mod_name && catalog.games.find(g=>g.id===x.game_id)?.name===e?.game_name); if(!e||!m) throw Error('Mod associado não encontrado'); const plans=await svc.preview(m.files.map(f=>({source:f.source_path,destination:e.files.find(r=>r.source===f.source_path)?.destination||'',collision:false}))); if(plans.some(p=>!p.destination)) throw Error('Histórico sem destinos completos'); return plans;}
@@ -70,6 +76,7 @@ async function handle(action:string,d:any):Promise<unknown> {
 }
 async function createWindow() {
  win=new BrowserWindow({icon:path.join(assets(),'icon.png'),useContentSize:true,width:1920,height:1080,minWidth:1280,minHeight:720,title:'Rose Mod Manager',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false}});
+ updates.initUpdates(win);
  win.removeMenu();
  if(process.env.RRM_DEV_URL) await win.loadURL(process.env.RRM_DEV_URL);
  else await win.loadFile(path.join(app.getAppPath(),'dist','index.html'));
@@ -78,6 +85,7 @@ async function createWindow() {
 if(process.platform==='win32') app.setAppUserModelId('local.rose.modmanager');
 app.whenReady().then(async()=>{
  catalog=await svc.load();
+ setLocale(catalog.settings.language);
  delete catalog.settings.steamgriddb_api_key; delete catalog.settings.igdb_secret;
  ipcMain.handle('rose:call',(_e,action:string,d:unknown)=>{
   const task=queue.then(()=>handle(action,d)); queue=task.catch(async()=>{await svc.save(catalog).catch(()=>{});}); return task;

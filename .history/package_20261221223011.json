@@ -1,0 +1,68 @@
+{
+    "name":  "rose-mod-manager",
+    "version":  "0.1.1",
+    "private":  true,
+    "main":  "build/main.cjs",
+    "scripts":  {
+                    "dev":  "npm run build \u0026\u0026 electron .",
+                    "build":  "tsc --noEmit \u0026\u0026 vite build \u0026\u0026 esbuild electron/main.ts --bundle --platform=node --format=cjs --packages=external --external:electron --outfile=build/main.cjs \u0026\u0026 esbuild electron/preload.ts --bundle --platform=node --format=cjs --packages=external --external:electron --outfile=build/preload.cjs",
+                    "start":  "electron .",
+                    "dist":  "npm run build \u0026\u0026 electron-builder",
+                    "test":  "esbuild tests/services.test.ts --bundle --platform=node --format=cjs --packages=external --outfile=build/services.test.cjs \u0026\u0026 node --test build/services.test.cjs \u0026\u0026 esbuild tests/cover-matching.test.ts --bundle --platform=node --format=cjs --outfile=build/cover-matching.test.cjs \u0026\u0026 node --test build/cover-matching.test.cjs"
+                },
+    "dependencies":  {
+                         "7zip-bin":  "^5.2.0",
+                         "adm-zip":  "^0.5.16",
+                         "electron-updater":  "^6.8.11",
+                         "react":  "^19.0.0",
+                         "react-dom":  "^19.0.0"
+                     },
+    "devDependencies":  {
+                            "@types/adm-zip":  "^0.5.7",
+                            "@types/node":  "^22.0.0",
+                            "@types/node-7z":  "^2.1.0",
+                            "@types/react":  "^19.0.0",
+                            "@types/react-dom":  "^19.0.0",
+                            "@vitejs/plugin-react":  "^4.3.4",
+                            "electron":  "^35.0.0",
+                            "electron-builder":  "^26.0.0",
+                            "esbuild":  "^0.25.0",
+                            "typescript":  "^5.7.0",
+                            "vite":  "^6.0.0"
+                        },
+    "build":  {
+                  "appId":  "local.rose.modmanager",
+                  "productName":  "Rose Mod Manager",
+                  "files":  [
+                                "build/main.cjs",
+                                "build/preload.cjs",
+                                "dist/**/*",
+                                "package.json"
+                            ],
+                  "extraResources":  [
+                                         {
+                                             "from":  "assets",
+                                             "to":  "assets"
+                                         }
+                                     ],
+                  "asarUnpack":  [
+                                     "node_modules/7zip-bin/**/*"
+                                 ],
+                  "win":  {
+                              "target":  "nsis",
+                              "icon":  "packaging/icon.ico",
+                              "artifactName":  "Rose-Mod-Manager-Setup-${version}.${ext}"
+                          },
+                  "electronDist":  "node_modules/electron/dist",
+                  "directories":  {
+                                      "output":  "release"
+                                  },
+                  "publish":  [
+                                  {
+                                      "provider":  "github",
+                                      "owner":  "dekamiles23",
+                                      "repo":  "Rose-Project"
+                                  }
+                              ]
+              }
+}
